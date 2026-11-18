@@ -47,7 +47,7 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://npm.pkg.github.com
-          scope: '@les-sherpas'
+          scope: "@les-sherpas"
       - run: npm ci
       - run: npx semantic-release
         env:
