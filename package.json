@@ -37,7 +37,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "demo": "vite --config demo/vite.config.ts",
+    "demo": "vite --config demo/vite.config.ts --port 5173 --strictPort",
     "prepack": "npm run build"
   },
   "peerDependencies": {
