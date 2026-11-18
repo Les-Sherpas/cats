@@ -1,3 +1,9 @@
+## [1.0.1](https://github.com/Les-Sherpas/cats/compare/v1.0.0...v1.0.1) (2026-11-18)
+
+### Bug Fixes
+
+* resolve subpath types under moduleResolution node ([05a3679](https://github.com/Les-Sherpas/cats/commit/05a3679043cc56be34794fe2676cd4fabb04d703))
+
 ## 1.0.0 (2026-11-18)
 
 ### Features
