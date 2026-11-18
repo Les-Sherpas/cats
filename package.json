@@ -1,6 +1,6 @@
 {
   "name": "@les-sherpas/cats",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Pixel-art cats with utility-AI personalities that walk along the bottom of a page.",
   "license": "UNLICENSED",
   "type": "module",
