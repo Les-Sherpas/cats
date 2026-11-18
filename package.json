@@ -70,5 +70,15 @@
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "typesVersions": {
+    "*": {
+      "dom": [
+        "dist/dom.d.ts"
+      ],
+      "react": [
+        "dist/react.d.ts"
+      ]
+    }
   }
 }

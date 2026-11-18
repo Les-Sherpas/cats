@@ -84,7 +84,16 @@ These parts stay in `sherpas-bo`:
 
 After migration the BO deletes `src/components/cats/{cat-brain,cat-day,CatStrip}.ts(x)`, `src/cats-atlas.d.ts`, the Jest `^cats-atlas\.json$` mapper and the Storybook `staticDirs` entry.
 
-_Unverified — confirm when migrating:_ CRA's Jest 27 resolves neither `exports` subpaths nor ESM in `node_modules`, so the BO will likely need a `moduleNameMapper` to `dist/*.js` and a `transformIgnorePatterns` exception for `@les-sherpas/cats`. The package now depends on `zod` 4.
+Consumers on TypeScript `moduleResolution: "node"` (the BO) find the subpath types through `typesVersions`. CRA's Jest 27 resolves neither `exports` subpaths nor ESM in `node_modules`, so a CRA host needs both:
+
+```json
+"jest": {
+  "moduleNameMapper": {
+    "^@les-sherpas/cats/(dom|react)$": "<rootDir>/node_modules/@les-sherpas/cats/dist/$1.js"
+  },
+  "transformIgnorePatterns": ["node_modules/(?!(@les-sherpas/cats|zod)/)"]
+}
+```
 
 ## Demo
 
