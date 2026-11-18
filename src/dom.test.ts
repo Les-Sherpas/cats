@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  document.querySelectorAll('[data-cats-strip]').forEach((el) => el.remove());
+  for (const el of document.querySelectorAll('[data-cats-strip]')) el.remove();
 });
 
 describe('Le bandeau des chats', () => {

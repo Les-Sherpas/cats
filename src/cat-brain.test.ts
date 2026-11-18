@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import atlasJson from '../assets/atlas.json';
+import { atlasSchema } from './atlas.js';
 import {
-  type Atlas,
   type Cat,
   createEngine,
   type Engine,
@@ -11,20 +11,16 @@ import {
 } from './cat-brain.js';
 import { CAT_DAY_MS } from './cat-day.js';
 
-// A JSON import widens tuples to arrays and literals to strings: rebuild the
-// two fields `Atlas` types more narrowly, so the engine gets the shipped data.
-const atlas: Atlas = {
-  ...atlasJson,
-  tones: ['dark', 'body', 'light'],
-  actions: Object.fromEntries(
-    Object.entries(atlasJson.actions).map(([name, a]) => [
-      name,
-      { ...a, head: a.head.map(([x, y]): [number, number] => [x, y]) },
-    ])
-  ),
-};
+const atlas = atlasSchema.parse(atlasJson);
 
 const CELL = atlas.cols;
+
+/** The cat at `i`; the strip always holds the four profiles. */
+function catAt(s: Strip, i: number): Cat {
+  const cat = s.cats[i];
+  if (!cat) throw new Error(`no cat ${i}`);
+  return cat;
+}
 
 type Strip = { engine: Engine; cats: Cat[]; world: World };
 
@@ -50,7 +46,7 @@ function run(s: Strip, seconds: number, from = 0, each: () => void = () => {}) {
   for (let i = 0; i < seconds * 20; i += 1) {
     t += 50;
     const now = t;
-    s.cats.forEach((c) => s.engine.advance(c, s.world, now));
+    for (const c of s.cats) s.engine.advance(c, s.world, now);
     s.engine.separate(s.cats, s.world);
     each();
   }
@@ -72,7 +68,7 @@ describe('Le cerveau des chats', () => {
       const s = strip(467, seed);
       let log = '';
       run(s, 120, 0, () => {
-        log += s.cats[0].action[0];
+        log += catAt(s, 0).action.charAt(0);
       });
       return log;
     };
@@ -98,8 +94,8 @@ describe('Le cerveau des chats', () => {
     let i = 0;
     run(s, 20 * 60, 0, () => {
       if (i % 100 === 0) {
-        const xs = s.cats.map((c) => c.x).sort((a, b) => a - b);
-        spans.push(xs[3] - xs[0]);
+        const xs = s.cats.map((c) => c.x);
+        spans.push(Math.max(...xs) - Math.min(...xs));
       }
       i += 1;
     });
@@ -142,7 +138,7 @@ describe('Le cerveau des chats', () => {
 
   it('acculé, fait face à la menace au lieu de la traverser', () => {
     const s = strip(467);
-    const grey = s.cats[1]; // Pepper, le craintif
+    const grey = catAt(s, 1); // Pepper, le craintif
     grey.x = 0;
     run(s, 3);
     s.world.events.push({ type: 'flick', x: 60 });
@@ -157,22 +153,24 @@ describe('Le cerveau des chats', () => {
   it('ne craint que le pointeur rapide tout près, jamais un pointeur posé', () => {
     const s = strip(467);
     run(s, 3);
-    const cx = s.cats[0].x + CELL / 2;
+    const first = catAt(s, 0);
+    const cx = first.x + CELL / 2;
     // Un pointeur immobile juste sur le chat, puis un coup de pointeur au loin.
     s.world.cursor = { x: cx, inZone: true, still: 2 };
     s.world.events.push({ type: 'flick', x: cx + 300 });
     run(s, 1, 3000);
-    expect(s.cats[0].fear).toBe(0);
+    expect(first.fear).toBe(0);
     s.world.events.push({ type: 'flick', x: cx });
     run(s, 0.05, 4000);
-    expect(s.cats[0].fear).toBeGreaterThan(0);
+    expect(first.fear).toBeGreaterThan(0);
   });
 
   it('reprend sans téléporter après un onglet caché', () => {
     const s = strip(467);
     const t = run(s, 5);
-    const x0 = s.cats.map((c) => c.x);
-    s.cats.forEach((c) => s.engine.advance(c, s.world, t + 10000));
-    s.cats.forEach((c, i) => expect(Math.abs(c.x - x0[i])).toBeLessThan(CELL));
+    const before = s.cats.map((cat) => ({ cat, x: cat.x }));
+    for (const c of s.cats) s.engine.advance(c, s.world, t + 10000);
+    for (const { cat, x } of before)
+      expect(Math.abs(cat.x - x)).toBeLessThan(CELL);
   });
 });

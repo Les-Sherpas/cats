@@ -1,3 +1,4 @@
+import { atlasSchema } from './atlas.js';
 import {
   type Atlas,
   type Cat,
@@ -38,18 +39,20 @@ export function loadAtlas(assets: string): Promise<LoadedAtlas> {
     if (!r.ok) throw new Error(`${r.url}: ${r.status}`);
     return r.text();
   };
+  const mask = (t: Tone) =>
+    fetch(`${base}/atlas-${t}.svg`)
+      .then(okText)
+      .then(
+        (text) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
+      );
   const pending = Promise.all([
     fetch(`${base}/atlas.json`)
       .then(okText)
-      .then((text): Atlas => JSON.parse(text)),
-    ...TONES.map((t) =>
-      fetch(`${base}/atlas-${t}.svg`)
-        .then(okText)
-        .then(
-          (text) =>
-            `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
-        )
-    ),
+      // The atlas comes over the network: checked, not trusted.
+      .then((text) => atlasSchema.parse(JSON.parse(text))),
+    mask('dark'),
+    mask('body'),
+    mask('light'),
   ]).then(([atlas, dark, body, light]) => ({
     atlas,
     masks: { dark, body, light },
@@ -72,12 +75,14 @@ type Sprite = {
 
 function draw(s: Sprite, atlas: Atlas) {
   const { cat, el, tag, layers, last } = s;
+  const action = atlas.actions[cat.action];
+  // The engine only plays atlas actions; a miss stops the loop, not the page.
+  if (!action) throw new Error(`${cat.name}: no action ${cat.action}`);
   const px = Math.round(cat.x * SCALE);
   const frameChanged = cat.frame !== last.frame || cat.action !== last.action;
   if (frameChanged) {
     const x = -(cat.frame * atlas.pitch_x + atlas.gutter) * SCALE;
-    const y =
-      -(atlas.actions[cat.action].row * atlas.pitch_y + atlas.gutter) * SCALE;
+    const y = -(action.row * atlas.pitch_y + atlas.gutter) * SCALE;
     const pos = `${x}px ${y}px`;
     layers.forEach((l) => {
       l.style.setProperty('mask-position', pos);
@@ -94,10 +99,7 @@ function draw(s: Sprite, atlas: Atlas) {
   if (frameChanged || cat.dir !== last.dir) {
     // Le nom suit la tête de l'image affichée (mesurée par le générateur), et
     // hérite du miroir du chat : le re-mirrorer le garde à l'endroit.
-    const [hx, hy] = atlas.actions[cat.action].head?.[cat.frame] ?? [
-      atlas.cols / 2,
-      0,
-    ];
+    const [hx, hy] = action.head?.[cat.frame] ?? [atlas.cols / 2, 0];
     tag.style.left = `${hx * SCALE}px`;
     tag.style.top = `${hy * SCALE - TAG_GAP}px`;
     tag.style.transform = `translate(-50%, -100%) scaleX(${cat.dir})`;
@@ -107,6 +109,8 @@ function draw(s: Sprite, atlas: Atlas) {
 
 function mount(cat: Cat, loaded: LoadedAtlas, parent: HTMLElement): Sprite {
   const { atlas, masks } = loaded;
+  const coat = atlas.coats[cat.coat];
+  if (!coat) throw new Error(`${cat.name}: no coat ${cat.coat} in the atlas`);
   const el = document.createElement('div');
   el.style.position = 'absolute';
   el.style.bottom = '2px';
@@ -129,7 +133,7 @@ function mount(cat: Cat, loaded: LoadedAtlas, parent: HTMLElement): Sprite {
     l.style.setProperty('mask-repeat', 'no-repeat');
     l.style.setProperty('-webkit-mask-repeat', 'no-repeat');
     // Les robes sont des données du sprite, pas de la charte : seules couleurs hors jetons du composant.
-    l.style.backgroundColor = atlas.coats[cat.coat][t];
+    l.style.backgroundColor = coat[t];
     el.appendChild(l);
     return l;
   });
@@ -171,7 +175,7 @@ function makeCats(
       dir: 1,
       seed: i * 13 + 3,
       brain: !still,
-      action: still ? 'stand-idle' : undefined,
+      ...(still ? { action: 'stand-idle' } : {}),
     })
   );
 }
@@ -196,7 +200,7 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
   const media = window.matchMedia(REDUCED);
 
   const populate = (still: boolean) => {
-    sprites.forEach((s) => s.el.remove());
+    for (const s of sprites) s.el.remove();
     world.cats = makeCats(engine, atlas, world.width, still);
     sprites = world.cats.map((c) => mount(c, loaded, strip));
   };
@@ -214,9 +218,9 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
           scrolled *= 0.5 ** (dt / 150);
           if (scrolled < 1) scrolled = 0;
         }
-        world.cats.forEach((c) => engine.advance(c, world, now));
+        for (const c of world.cats) engine.advance(c, world, now);
         engine.separate(world.cats, world);
-        sprites.forEach((s) => draw(s, atlas));
+        for (const s of sprites) draw(s, atlas);
         world.events.length = 0;
       }
       raf = window.requestAnimationFrame(frame);
@@ -275,7 +279,7 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
   };
   const observer = new ResizeObserver(() => {
     world.width = strip.clientWidth / SCALE;
-    world.cats.forEach((c) => engine.resized(c, world));
+    for (const c of world.cats) engine.resized(c, world);
   });
   // Le bandeau est fixé en bas à hauteur constante : son propre cadre ne
   // bouge pas quand la fenêtre change de hauteur, seul `window` le voit.
@@ -305,7 +309,7 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
       onPointerLeave
     );
     document.removeEventListener('pointermove', onPointerMove);
-    sprites.forEach((s) => s.el.remove());
+    for (const s of sprites) s.el.remove();
     lastScroll = new WeakMap();
   };
 }

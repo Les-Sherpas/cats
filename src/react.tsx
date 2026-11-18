@@ -13,7 +13,11 @@ export default function CatStrip({ assets, zIndex }: CatStripProps) {
   useEffect(() => {
     const parent = ref.current;
     if (!parent) return undefined;
-    const strip = mountCatStrip({ assets, zIndex, parent });
+    const strip = mountCatStrip({
+      assets,
+      parent,
+      ...(zIndex === undefined ? {} : { zIndex }),
+    });
     return () => strip.destroy();
   }, [assets, zIndex]);
   return <div ref={ref} style={{ display: 'contents' }} />;

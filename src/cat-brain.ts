@@ -272,6 +272,13 @@ export function createEngine(atlas: Atlas): Engine {
   const A = atlas.actions;
   const CELL = atlas.cols;
   const node = (n: string) => (n === 'stand-mirror' ? 'stand' : n);
+  // Every action name the engine plays comes from the atlas or a route through
+  // it; a miss is an atlas mistake, said by name rather than as a TypeError.
+  const actionOf = (n: string): AtlasAction => {
+    const a = A[n];
+    if (!a) throw new Error(`no action ${n} in the atlas`);
+    return a;
+  };
   const travel = (n: string) => (A[n]?.steps ?? []).reduce((s, v) => s + v, 0);
   // The least a gait can cover: its start and its stop, which already hold
   // several strides. Anything shorter is not a move the sprites can draw.
@@ -313,9 +320,10 @@ export function createEngine(atlas: Atlas): Engine {
   }
 
   function route(cat: Cat, at: string, goal: string): string {
-    const steps = path(at, goal);
-    cat.queue = steps.slice(1);
-    return steps[0];
+    const [first, ...rest] = path(at, goal);
+    if (first === undefined) throw new Error(`empty route to ${goal}`);
+    cat.queue = rest;
+    return first;
   }
 
   function createCat({
@@ -333,6 +341,7 @@ export function createEngine(atlas: Atlas): Engine {
       (action && A[action] ? action : undefined) ??
       ['sit-idle', 'lie-idle'].find((n) => A[n]) ??
       Object.keys(A)[0];
+    if (start === undefined) throw new Error('the atlas has no action');
     return {
       coat,
       name,
@@ -381,16 +390,16 @@ export function createEngine(atlas: Atlas): Engine {
   function nextIdle(cat: Cat): string {
     const queued = cat.queue.shift();
     if (queued !== undefined) return queued;
-    const a = A[cat.action];
+    const a = actionOf(cat.action);
     if (a.loop) return cat.action;
     const at = node(a.to);
     const idle = Object.entries(A).find(
       ([, b]) => b.loop && b.from === at
     )?.[0];
     if (idle) return idle;
-    const out = Object.keys(A).filter(
-      (n) => A[n].from === at && n !== cat.action
-    );
+    const out = Object.entries(A)
+      .filter(([n, b]) => b.from === at && n !== cat.action)
+      .map(([n]) => n);
     return out[Math.floor(cat.rng() * out.length)] ?? cat.action;
   }
 
@@ -398,7 +407,7 @@ export function createEngine(atlas: Atlas): Engine {
     const queued = cat.queue.shift();
     if (queued !== undefined) return queued;
     const g = cat.goal;
-    const at = node(A[cat.action].to);
+    const at = node(actionOf(cat.action).to);
     const m = /^(walk|run)-(intro|loop)$/.exec(cat.action);
     const gait: Gait = g.gait ?? 'walk';
     if (g.x != null && !g.arrived) {
@@ -433,7 +442,7 @@ export function createEngine(atlas: Atlas): Engine {
   }
 
   function stepFrame(cat: Cat, world: World) {
-    const a = A[cat.action];
+    const a = actionOf(cat.action);
     cat.x += (a.steps?.[cat.frame] ?? 0) * cat.dir;
     cat.frame++;
     // A startle (higher rank) may cut any action; a lesser change of mind
@@ -470,8 +479,8 @@ export function createEngine(atlas: Atlas): Engine {
       const was = cat.action;
       stepFrame(cat, world);
       const paced =
-        A[was].frames === 1 && cat.action !== was ? cat.action : was;
-      cat.nextFrame += 1000 / (A[paced].fps * rate(cat, paced));
+        actionOf(was).frames === 1 && cat.action !== was ? cat.action : was;
+      cat.nextFrame += 1000 / (actionOf(paced).fps * rate(cat, paced));
     }
     if (!cat.brain) return;
     // Stimuli arrive on the page's frame clock and are cheap to react to at
@@ -621,7 +630,7 @@ export function createEngine(atlas: Atlas): Engine {
   // feet, so a strip of walking cats is not constant sit-down/stand-up churn.
   function restPose(cat: Cat, settle = false): string {
     if (!A['stand-idle'] || settle) return 'sit-idle';
-    return node(A[cat.action].to) === 'stand' && cat.needs.energy > 0.35
+    return node(actionOf(cat.action).to) === 'stand' && cat.needs.energy > 0.35
       ? 'stand-idle'
       : 'sit-idle';
   }
@@ -649,7 +658,7 @@ export function createEngine(atlas: Atlas): Engine {
       gait: 'walk',
       pose: 'auto',
       tol: gap,
-      target,
+      ...(target ? { target } : {}),
     };
   }
 
@@ -865,6 +874,7 @@ export function createEngine(atlas: Atlas): Engine {
   function pick(options: Score[], rng: () => number): Score {
     const valid = options.filter((o) => o.u > 0.02);
     const rest = options.find((o) => o.id === 'rest') ?? options[0];
+    if (!rest) throw new Error('no decision to pick from');
     if (!valid.length) return rest;
     const top = Math.max(...valid.map((o) => o.rank));
     const band = valid.filter((o) => o.rank === top);
@@ -875,7 +885,7 @@ export function createEngine(atlas: Atlas): Engine {
       r -= o.u;
       if (r <= 0) return o;
     }
-    return plausible[plausible.length - 1];
+    return plausible[plausible.length - 1] ?? rest;
   }
 
   function settled(cat: Cat): boolean {
@@ -895,9 +905,11 @@ export function createEngine(atlas: Atlas): Engine {
     );
     const cur = cat.decision;
     const curOpt = options.find((o) => o.id === cur.id) ?? options[0];
+    if (!curOpt) throw new Error('no decision to score');
     const t = (now - cur.since) / 1000;
     if (settled(cat) && cur.atPoseSince == null) cur.atPoseSince = now;
     const def = BY_ID[cur.id];
+    if (!def) throw new Error(`no decision ${cur.id}`);
     // A decision is over when it has done its job (arrived and paused, or run
     // its duration) or when it has plainly overrun. It is NOT abandoned just
     // because its score fell: a walking cat's boredom drains as it walks, and
@@ -933,7 +945,7 @@ export function createEngine(atlas: Atlas): Engine {
       if (cur.id === 'flee' && cat.lastStartle > cur.since) {
         // Startled again mid-flight: re-aim away from the new threat.
         cur.since = now;
-        const away = BY_ID.flee.goal(cat, s);
+        const away = BY_ID.flee?.goal(cat, s);
         if (away) cat.goal = { face: null, x: null, ...away };
         cat.goalChanged = true;
         cat.urgent = true;
@@ -945,6 +957,7 @@ export function createEngine(atlas: Atlas): Engine {
     const choice = preempt && top ? top : pick(options, cat.rng);
     if (choice.id === cur.id && !done) return;
     const d = BY_ID[choice.id];
+    if (!d) throw new Error(`no decision ${choice.id}`);
     const goal = d.goal(cat, s);
     if (!goal) {
       // No valid goal for the pick (a move with nowhere to go): fall back to
@@ -1018,6 +1031,7 @@ export function createEngine(atlas: Atlas): Engine {
       for (let j = i + 1; j < cats.length; j++) {
         const a = cats[i];
         const b = cats[j];
+        if (!a || !b) continue;
         const d = centre(b) - centre(a);
         if (Math.abs(d) >= gap) continue;
         // Only cats that have settled are eased apart: a walking cat is
