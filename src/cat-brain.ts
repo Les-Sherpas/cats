@@ -53,7 +53,6 @@ export type Knobs = {
   cat: number;
   grooming: number;
 };
-export type Profile = { name: string; knobs: Knobs };
 export type Cursor = {
   x: number;
   inZone: boolean;
@@ -103,7 +102,7 @@ export type Score = {
   terms: Record<string, number>;
 };
 export type Cat = {
-  coat: string;
+  color: string;
   name: string;
   knobs: Knobs;
   x: number;
@@ -127,7 +126,7 @@ export type Cat = {
   thinkAt: number;
 };
 export type CatInit = {
-  coat: string;
+  color: string;
   name: string;
   knobs: Knobs;
   x: number;
@@ -183,52 +182,6 @@ function seeded(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-// Biscuit : sociable, joueur, remuant. Shadow : sociable, joueur, paresseux.
-// Butter : aime les humains, peu les chats, se fait belle sans arrêt.
-// Pepper : solitaire, n'aime ni les chats ni les humains, peu actif, grognon.
-export const PROFILES: Record<string, Profile> = {
-  'orange tabby': {
-    name: 'Biscuit',
-    knobs: {
-      boldness: 0.85,
-      activity: 0.9,
-      human: 0.85,
-      cat: 0.8,
-      grooming: 0.3,
-    },
-  },
-  'grey tabby': {
-    name: 'Pepper',
-    knobs: {
-      boldness: 0.3,
-      activity: 0.2,
-      human: 0.1,
-      cat: 0.1,
-      grooming: 0.4,
-    },
-  },
-  black: {
-    name: 'Shadow',
-    knobs: {
-      boldness: 0.75,
-      activity: 0.3,
-      human: 0.85,
-      cat: 0.8,
-      grooming: 0.3,
-    },
-  },
-  cream: {
-    name: 'Butter',
-    knobs: {
-      boldness: 0.6,
-      activity: 0.4,
-      human: 0.9,
-      cat: 0.25,
-      grooming: 0.95,
-    },
-  },
-};
 
 // Loops whose frames all sit close to their pose: leaving one mid-cycle does
 // not pop, so a new decision need not wait for the cycle to end.
@@ -327,7 +280,7 @@ export function createEngine(atlas: Atlas): Engine {
   }
 
   function createCat({
-    coat,
+    color,
     name,
     knobs,
     x,
@@ -343,7 +296,7 @@ export function createEngine(atlas: Atlas): Engine {
       Object.keys(A)[0];
     if (start === undefined) throw new Error('the atlas has no action');
     return {
-      coat,
+      color,
       name,
       knobs: { ...knobs },
       x,

@@ -4,10 +4,16 @@ import {
   type Cat,
   createEngine,
   type Engine,
-  PROFILES,
   type Tone,
   type World,
 } from './cat-brain.js';
+import {
+  type CatSpec,
+  coatTones,
+  DEFAULT_CATS,
+  knobsAt,
+  rosterSchema,
+} from './roster.js';
 
 /** Un pixel de sprite fait SCALE px CSS : entier, pour que chaque pixel reste un bloc net. */
 const SCALE = 2;
@@ -107,10 +113,17 @@ function draw(s: Sprite, atlas: Atlas) {
   }
 }
 
+function paint(s: Sprite, atlas: Atlas) {
+  const tones = coatTones(s.cat.color, atlas);
+  s.layers.forEach((l, i) => {
+    const t = TONES[i];
+    // Les robes sont des données du sprite, pas de la charte : seules couleurs hors jetons du composant.
+    if (t) l.style.backgroundColor = tones[t];
+  });
+}
+
 function mount(cat: Cat, loaded: LoadedAtlas, parent: HTMLElement): Sprite {
   const { atlas, masks } = loaded;
-  const coat = atlas.coats[cat.coat];
-  if (!coat) throw new Error(`${cat.name}: no coat ${cat.coat} in the atlas`);
   const el = document.createElement('div');
   el.style.position = 'absolute';
   el.style.bottom = '2px';
@@ -132,8 +145,6 @@ function mount(cat: Cat, loaded: LoadedAtlas, parent: HTMLElement): Sprite {
     l.style.setProperty('-webkit-mask-size', size);
     l.style.setProperty('mask-repeat', 'no-repeat');
     l.style.setProperty('-webkit-mask-repeat', 'no-repeat');
-    // Les robes sont des données du sprite, pas de la charte : seules couleurs hors jetons du composant.
-    l.style.backgroundColor = coat[t];
     el.appendChild(l);
     return l;
   });
@@ -155,6 +166,7 @@ function mount(cat: Cat, loaded: LoadedAtlas, parent: HTMLElement): Sprite {
     tag,
     last: { frame: -1, action: '', dir: 1, px: Number.NaN },
   };
+  paint(sprite, atlas);
   draw(sprite, atlas);
   return sprite;
 }
@@ -163,15 +175,15 @@ function makeCats(
   engine: Engine,
   atlas: Atlas,
   width: number,
-  still: boolean
+  still: boolean,
+  roster: readonly CatSpec[]
 ): Cat[] {
-  const profiles = Object.entries(PROFILES);
-  return profiles.map(([coat, p], i) =>
+  return roster.map((spec, i) =>
     engine.createCat({
-      coat,
-      name: p.name,
-      knobs: p.knobs,
-      x: (i + 0.5) * (width / profiles.length) - atlas.cols / 2,
+      color: spec.color,
+      name: spec.name,
+      knobs: knobsAt(roster, i),
+      x: (i + 0.5) * (width / roster.length) - atlas.cols / 2,
       dir: 1,
       seed: i * 13 + 3,
       brain: !still,
@@ -180,8 +192,20 @@ function makeCats(
   );
 }
 
-/** Lance les chats dans `strip` ; renvoie de quoi tout arrêter et tout retirer. */
-function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
+type Running = {
+  teardown: () => void;
+  apply: (roster: readonly CatSpec[]) => void;
+};
+
+/**
+ * Lance les chats de `initial` dans `strip` ; renvoie de quoi changer la
+ * troupe sur place et de quoi tout arrêter et tout retirer.
+ */
+function run(
+  strip: HTMLElement,
+  loaded: LoadedAtlas,
+  initial: readonly CatSpec[]
+): Running {
   const { atlas } = loaded;
   const engine = createEngine(atlas);
   const world: World = {
@@ -198,10 +222,11 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
   let scrolled = 0;
   let prevFrame: number | null = null;
   const media = window.matchMedia(REDUCED);
+  let roster = initial;
 
   const populate = (still: boolean) => {
     for (const s of sprites) s.el.remove();
-    world.cats = makeCats(engine, atlas, world.width, still);
+    world.cats = makeCats(engine, atlas, world.width, still, roster);
     sprites = world.cats.map((c) => mount(c, loaded, strip));
   };
 
@@ -298,7 +323,26 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
   media.addEventListener('change', onMedia);
   start();
 
-  return () => {
+  // Même nombre : chaque chat garde sa place et son état, seuls nom, robe et
+  // caractère changent. Sinon la troupe est refaite, comme au changement de mouvement réduit.
+  const apply = (next: readonly CatSpec[]) => {
+    roster = next;
+    if (next.length !== sprites.length) {
+      populate(media.matches);
+      return;
+    }
+    sprites.forEach((s, i) => {
+      const spec = next[i];
+      if (!spec) return;
+      s.cat.name = spec.name;
+      s.cat.color = spec.color;
+      s.cat.knobs = { ...knobsAt(next, i) };
+      s.tag.textContent = spec.name;
+      paint(s, atlas);
+    });
+  };
+
+  const teardown = () => {
     stop();
     media.removeEventListener('change', onMedia);
     window.removeEventListener('resize', onResize);
@@ -312,6 +356,7 @@ function run(strip: HTMLElement, loaded: LoadedAtlas): () => void {
     for (const s of sprites) s.el.remove();
     lastScroll = new WeakMap();
   };
+  return { teardown, apply };
 }
 
 export type CatStripOptions = {
@@ -321,11 +366,24 @@ export type CatStripOptions = {
   parent?: HTMLElement;
   /** Unset by default: the host decides what the strip sits above. */
   zIndex?: number;
+  /** Roster, left to right; `DEFAULT_CATS` when omitted. */
+  cats?: readonly CatSpec[];
 };
-export type CatStripHandle = { destroy(): void };
+export type CatStripHandle = {
+  destroy(): void;
+  /** Changes the cats without remounting; same count keeps each cat where it is. */
+  setCats(cats: readonly CatSpec[]): void;
+};
+
+function parseRoster(input: readonly CatSpec[]): CatSpec[] {
+  const r = rosterSchema.safeParse(input);
+  if (r.success) return r.data;
+  console.error('cats: invalid roster', r.error);
+  return [];
+}
 
 /**
- * Quatre chats autonomes au bas de l'écran, sur toute la largeur, qui ne
+ * Des chats autonomes au bas de l'écran, sur toute la largeur, qui ne
  * reçoivent aucun clic. Le cerveau travaille en pixels de sprite ; la page
  * dessine à SCALE. Une seule `requestAnimationFrame`, des écritures DOM
  * seulement quand une image ou une position a changé, rien du tout quand
@@ -335,6 +393,7 @@ export function mountCatStrip({
   assets,
   parent,
   zIndex,
+  cats,
 }: CatStripOptions): CatStripHandle {
   const strip = document.createElement('div');
   strip.setAttribute('aria-hidden', 'true');
@@ -351,10 +410,11 @@ export function mountCatStrip({
   (parent ?? document.body).appendChild(strip);
 
   let alive = true;
-  let teardown: (() => void) | null = null;
+  let roster = parseRoster(cats ?? DEFAULT_CATS);
+  let running: Running | null = null;
   loadAtlas(assets).then(
     (l) => {
-      if (alive) teardown = run(strip, l);
+      if (alive) running = run(strip, l, roster);
     },
     (error: unknown) => {
       // Le bandeau disparaît sans bruit pour l'utilisateur ; la cause reste lisible.
@@ -366,9 +426,19 @@ export function mountCatStrip({
   return {
     destroy() {
       alive = false;
-      teardown?.();
-      teardown = null;
+      running?.teardown();
+      running = null;
       strip.remove();
+    },
+    setCats(next) {
+      if (!alive) return;
+      const r = rosterSchema.safeParse(next);
+      if (!r.success) {
+        console.error('cats: invalid roster', r.error);
+        return;
+      }
+      roster = r.data;
+      running?.apply(roster);
     },
   };
 }

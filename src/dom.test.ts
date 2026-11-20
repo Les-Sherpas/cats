@@ -31,6 +31,9 @@ const stripEl = () => document.querySelector('[data-cats-strip]');
 const fourCats = () =>
   waitFor(() => expect(stripEl()?.children).toHaveLength(4));
 
+/** The body tone layer (second of dark, body, light) of the cat at `i`. */
+const bodyOf = (i: number) => stripEl()?.children[i]?.children[1];
+
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(okFetch);
@@ -90,5 +93,71 @@ describe('Le bandeau des chats', () => {
     await loadAtlas('/early');
     expect(stripEl()).toBeNull();
     expect(rafMock).not.toHaveBeenCalled();
+  });
+
+  it('monte la troupe demandée, nommée et colorée', async () => {
+    const names = ['Tom', 'Zoé', 'Ana', 'Léo', 'Max', 'Rui'];
+    mountCatStrip({
+      assets: '/six',
+      cats: names.map((name) => ({ name, color: '#3366cc' })),
+    });
+    await waitFor(() => expect(stripEl()?.children).toHaveLength(6));
+    for (const n of names) expect(stripEl()).toHaveTextContent(n);
+    expect(bodyOf(0)).toHaveStyle({ backgroundColor: 'rgb(51, 102, 204)' });
+  });
+
+  it('setCats au même nombre change nom et robe sans remonter les chats', async () => {
+    const strip = mountCatStrip({ assets: '/same' });
+    await fourCats();
+    const before = [...(stripEl()?.children ?? [])];
+    strip.setCats([
+      { name: 'Tom', color: '#3366cc' },
+      { name: 'Pepper', color: '#8A8F98' },
+      { name: 'Shadow', color: '#2B2B30' },
+      { name: 'Butter', color: '#E8D3A9' },
+    ]);
+    const after = [...(stripEl()?.children ?? [])];
+    expect(after).toHaveLength(4);
+    for (const [i, el] of after.entries()) expect(el).toBe(before[i]);
+    expect(stripEl()).toHaveTextContent('Tom');
+    expect(stripEl()).not.toHaveTextContent('Biscuit');
+    expect(bodyOf(0)).toHaveStyle({ backgroundColor: 'rgb(51, 102, 204)' });
+  });
+
+  it('setCats à un autre nombre refait la troupe', async () => {
+    const strip = mountCatStrip({ assets: '/fewer' });
+    await fourCats();
+    strip.setCats([
+      { name: 'Tom', color: '#3366cc' },
+      { name: 'Zoé', color: '#cc3366' },
+    ]);
+    expect(stripEl()?.children).toHaveLength(2);
+  });
+
+  it('une troupe invalide au montage laisse le bandeau vide et le dit', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mountCatStrip({ assets: '/bad', cats: [{ name: 'Tom', color: 'blue' }] });
+    await loadAtlas('/bad');
+    expect(error).toHaveBeenCalledWith(
+      'cats: invalid roster',
+      expect.anything()
+    );
+    expect(stripEl()).not.toBeNull();
+    expect(stripEl()?.children).toHaveLength(0);
+    error.mockRestore();
+  });
+
+  it('setCats invalide garde les chats et le dit', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const strip = mountCatStrip({ assets: '/keep' });
+    await fourCats();
+    strip.setCats([{ name: 'Tom', color: 'blue' }]);
+    expect(error).toHaveBeenCalledWith(
+      'cats: invalid roster',
+      expect.anything()
+    );
+    expect(stripEl()?.children).toHaveLength(4);
+    expect(stripEl()).toHaveTextContent('Biscuit');
+    error.mockRestore();
   });
 });
