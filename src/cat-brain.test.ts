@@ -6,10 +6,10 @@ import {
   type Cat,
   createEngine,
   type Engine,
-  PROFILES,
   type World,
 } from './cat-brain.js';
 import { CAT_DAY_MS } from './cat-day.js';
+import { DEFAULT_CATS } from './roster.js';
 
 const atlas = atlasSchema.parse(atlasJson);
 
@@ -26,13 +26,12 @@ type Strip = { engine: Engine; cats: Cat[]; world: World };
 
 function strip(width: number, seedBase = 3): Strip {
   const engine = createEngine(atlas);
-  const profiles = Object.entries(PROFILES);
-  const cats = profiles.map(([coat, p], i) =>
+  const cats = DEFAULT_CATS.map((c, i) =>
     engine.createCat({
-      coat,
-      name: p.name,
-      knobs: p.knobs,
-      x: (i + 0.5) * (width / profiles.length) - CELL / 2,
+      color: c.color,
+      name: c.name,
+      knobs: c.knobs,
+      x: (i + 0.5) * (width / DEFAULT_CATS.length) - CELL / 2,
       seed: i * 13 + seedBase,
     })
   );

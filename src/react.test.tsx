@@ -43,4 +43,35 @@ describe('Le composant React du bandeau', () => {
     unmount();
     expect(strip()).toBeNull();
   });
+
+  it('suit la troupe sur place, sans remonter le bandeau', async () => {
+    const strip = () => document.querySelector('[data-cats-strip]');
+    const cats = [
+      { name: 'Tom', color: '#3366cc' },
+      { name: 'Zoé', color: '#cc3366' },
+      { name: 'Ana', color: '#33cc66' },
+    ];
+    const { rerender } = render(<CatStrip assets="/roster" cats={cats} />);
+    await waitFor(() => expect(strip()?.children).toHaveLength(3));
+    const el = strip();
+    const first = el?.children[0];
+
+    rerender(<CatStrip assets="/roster" cats={cats.map((c) => ({ ...c }))} />);
+    expect(strip()).toBe(el);
+    expect(strip()?.children[0]).toBe(first);
+
+    rerender(
+      <CatStrip
+        assets="/roster"
+        cats={[{ name: 'Max', color: '#3366cc' }, ...cats.slice(1)]}
+      />
+    );
+    expect(strip()).toBe(el);
+    expect(strip()?.children[0]).toBe(first);
+    expect(strip()).toHaveTextContent('Max');
+
+    rerender(<CatStrip assets="/roster" cats={cats.slice(0, 2)} />);
+    expect(strip()).toBe(el);
+    expect(strip()?.children).toHaveLength(2);
+  });
 });
