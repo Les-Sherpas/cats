@@ -1,3 +1,13 @@
+## [2.0.0](https://github.com/Les-Sherpas/cats/compare/v1.0.1...v2.0.0) (2026-11-20)
+
+### ⚠ BREAKING CHANGES
+
+* PROFILES, Profile and Cat.coat are removed; use DEFAULT_CATS, Cat.color and the cats option.
+
+### Features
+
+* let the host choose the cats' number, names and colours ([#1](https://github.com/Les-Sherpas/cats/issues/1)) ([dc62197](https://github.com/Les-Sherpas/cats/commit/dc62197712d81ad6f652523c1a5c3a2c01234d7d))
+
 ## [1.0.1](https://github.com/Les-Sherpas/cats/compare/v1.0.0...v1.0.1) (2026-11-18)
 
 ### Bug Fixes
