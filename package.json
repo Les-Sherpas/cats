@@ -1,15 +1,16 @@
 {
-  "name": "@les-sherpas/cats",
+  "name": "@spare-cycles/cats",
   "version": "2.0.0",
   "description": "Pixel-art cats with utility-AI personalities that walk along the bottom of a page.",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
-  "repository": "github:Les-Sherpas/cats",
+  "repository": "github:spare-cycles/cats",
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "access": "public",
+    "provenance": true
   },
   "sideEffects": false,
   "files": [

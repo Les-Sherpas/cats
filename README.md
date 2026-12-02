@@ -1,35 +1,35 @@
-# @les-sherpas/cats
+# @spare-cycles/cats
 
 Pixel-art cats (by default Biscuit, Pepper, Shadow and Butter; the host picks how many, their names and colours) that live along the bottom of a page. Each runs a utility-AI brain with its own personality, paced by a two-hour cat day (active at dawn and dusk, sleepy at night). The sprites come from a 52×34 atlas painted per coat from three SVG masks (`dark`, `body`, `light`).
 
 Three entry points:
 
-| Import                    | What                                                             |
-| ------------------------- | ---------------------------------------------------------------- |
-| `@les-sherpas/cats`       | Engine, cat day, `atlasSchema`, roster (`DEFAULT_CATS`, schemas) |
-| `@les-sherpas/cats/dom`   | DOM renderer: `mountCatStrip`, `loadAtlas`                       |
-| `@les-sherpas/cats/react` | React binding (default export `CatStrip`)                        |
+| Import                     | What                                                             |
+| -------------------------- | ---------------------------------------------------------------- |
+| `@spare-cycles/cats`       | Engine, cat day, `atlasSchema`, roster (`DEFAULT_CATS`, schemas) |
+| `@spare-cycles/cats/dom`   | DOM renderer: `mountCatStrip`, `loadAtlas`                       |
+| `@spare-cycles/cats/react` | React binding (default export `CatStrip`)                        |
 
 ## Install
 
-The package is published to GitHub Packages. Add to `.npmrc`:
+The package is published to npm:
 
 ```
-@les-sherpas:registry=https://npm.pkg.github.com
+npm install @spare-cycles/cats
 ```
 
-then `npm install @les-sherpas/cats`. `react` is an optional peer dependency (≥ 18), needed only for `/react`.
+`react` is an optional peer dependency (≥ 18), needed only for `/react`.
 
 ## Serve the assets
 
-Copy `node_modules/@les-sherpas/cats/assets/*` to a static directory and pass its URL as `assets`, without a trailing slash. The renderer fetches `${assets}/atlas.json` and `${assets}/atlas-{dark,body,light}.svg`, once per page and per URL. `atlas.json` is validated with `atlasSchema` (Zod) on load; a malformed atlas is reported like an unreachable one.
+Copy `node_modules/@spare-cycles/cats/assets/*` to a static directory and pass its URL as `assets`, without a trailing slash. The renderer fetches `${assets}/atlas.json` and `${assets}/atlas-{dark,body,light}.svg`, once per page and per URL. `atlas.json` is validated with `atlasSchema` (Zod) on load; a malformed atlas is reported like an unreachable one.
 
 ## Usage
 
 React:
 
 ```tsx
-import CatStrip from '@les-sherpas/cats/react';
+import CatStrip from '@spare-cycles/cats/react';
 
 <CatStrip
   assets="/cats"
@@ -45,7 +45,7 @@ The strip is mounted where the component sits (`display: contents` host), so `zI
 DOM:
 
 ```ts
-import { mountCatStrip } from '@les-sherpas/cats/dom';
+import { mountCatStrip } from '@spare-cycles/cats/dom';
 
 const strip = mountCatStrip({ assets: '/cats' }); // optional: parent, zIndex, cats
 strip.setCats([{ name: 'Tom', color: '#3366cc' }]); // same count: cats keep their place
@@ -60,7 +60,7 @@ import {
   createEngine,
   DEFAULT_CATS,
   knobsAt,
-} from '@les-sherpas/cats';
+} from '@spare-cycles/cats';
 
 const engine = createEngine(atlasSchema.parse(json));
 const cat = engine.createCat({
@@ -84,33 +84,22 @@ What a host can rely on:
 - An error (atlas fault) stops the loop with `console.error('cats: stopped', …)`, never the page. An unreachable or invalid atlas logs `cats: atlas unavailable` and removes the strip.
 - An invalid roster logs `cats: invalid roster`: at mount the strip stays empty, on `setCats` the current cats stay.
 
-## Back-office integration
+## TypeScript and Jest on older toolchains
 
-These parts stay in `sherpas-bo`:
-
-- the `sherpas-bo.cats` localStorage key and `useCatsPreference`;
-- `CatStripGate`: `React.lazy` around `@les-sherpas/cats/react`, `console.error('cats: unavailable')` on a failed chunk;
-- the "Chats" `DropdownMenuCheckboxItem` in `UserMenu`;
-- mounting in `CustomLayout` with `zIndex={40}` (sidebar is `z-40`, dialogs `z-50`);
-- `--cats-tag-color: var(--muted-foreground)`, so dark mode keeps working;
-- copying the assets to `public/cats`.
-
-After migration the BO deletes `src/components/cats/{cat-brain,cat-day,CatStrip}.ts(x)`, `src/cats-atlas.d.ts`, the Jest `^cats-atlas\.json$` mapper and the Storybook `staticDirs` entry.
-
-Consumers on TypeScript `moduleResolution: "node"` (the BO) find the subpath types through `typesVersions`. CRA's Jest 27 resolves neither `exports` subpaths nor ESM in `node_modules`, so a CRA host needs both:
+Consumers on TypeScript `moduleResolution: "node"` find the subpath types through `typesVersions`. Create React App's Jest 27 resolves neither `exports` subpaths nor ESM in `node_modules`, so such a host needs both:
 
 ```json
 "jest": {
   "moduleNameMapper": {
-    "^@les-sherpas/cats/(dom|react)$": "<rootDir>/node_modules/@les-sherpas/cats/dist/$1.js"
+    "^@spare-cycles/cats/(dom|react)$": "<rootDir>/node_modules/@spare-cycles/cats/dist/$1.js"
   },
-  "transformIgnorePatterns": ["node_modules/(?!(@les-sherpas/cats|zod)/)"]
+  "transformIgnorePatterns": ["node_modules/(?!(@spare-cycles/cats|zod)/)"]
 }
 ```
 
 ## Demo
 
-`npm run demo` serves the React binding on <http://localhost:5173/> with the BO's props. Move the pointer fast along the bottom, leave it still near a cat, or scroll.
+`npm run demo` serves the React binding on <http://localhost:5173/> with the default cats. Move the pointer fast along the bottom, leave it still near a cat, or scroll.
 
 ## Regenerating the atlas
 

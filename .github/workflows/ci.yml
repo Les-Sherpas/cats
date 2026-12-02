@@ -30,13 +30,14 @@ jobs:
 
   release:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Only the original publishes; forks run the checks alone.
+    if: github.repository == 'spare-cycles/cats' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       # Release commit, tag and GitHub release.
       contents: write
-      # Publishing to GitHub Packages.
-      packages: write
+      # npm trusted publishing (OIDC) and provenance.
+      id-token: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -46,11 +47,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          registry-url: https://npm.pkg.github.com
-          scope: "@les-sherpas"
+          registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

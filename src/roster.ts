@@ -34,9 +34,9 @@ export const storedRosterSchema = z
   .min(1)
   .max(MAX_CATS) satisfies z.ZodType<RosterCat[]>;
 
-// Biscuit : sociable, joueur, remuant. Shadow : sociable, joueur, paresseux.
-// Butter : aime les humains, peu les chats, se fait belle sans arrêt.
-// Pepper : solitaire, n'aime ni les chats ni les humains, peu actif, grognon.
+// Biscuit: sociable, playful, restless. Shadow: sociable, playful, lazy.
+// Butter: loves humans, not cats, grooms all the time.
+// Pepper: solitary, likes neither cats nor humans, not very active, grumpy.
 const BISCUIT: DefaultCat = {
   name: 'Biscuit',
   color: '#D9822B',
