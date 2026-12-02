@@ -1,3 +1,14 @@
+## [3.0.0](https://github.com/spare-cycles/cats/compare/v2.0.0...v3.0.0) (2026-12-02)
+
+### ⚠ BREAKING CHANGES
+
+* the package is now @spare-cycles/cats; imports of
+@les-sherpas/cats and its /dom and /react subpaths must be renamed.
+
+### Features
+
+* publish as @spare-cycles/cats on npm under MIT ([21d3fca](https://github.com/spare-cycles/cats/commit/21d3fcab9c492effbdea70a27a1f0cf95e7ea870))
+
 ## [2.0.0](https://github.com/spare-cycles/cats/compare/v1.0.1...v2.0.0) (2026-11-20)
 
 ### ⚠ BREAKING CHANGES
